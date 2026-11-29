@@ -27,9 +27,31 @@ makepkg -si
 
 `makepkg` downloads the upstream release, verifies its checksum, and builds the Arch package.
 
+
+## Installation
+
+Download the latest x86_64 Arch Linux package from
+[GitHub Releases](https://github.com/SwaroopSRP/lastwave-arch/releases/latest).
+
+Download the `.pkg.tar.zst` package, then install it:
+
+```bash
+sudo pacman -U ./lastwave-desktop-bin-2.6.1-1-x86_64.pkg.tar.zst
+```
+
+To verify the download, download the accompanying `.sha256` file
+and run:
+
+```bash
+sha256sum -c lastwave-desktop-bin-2.6.1-1-x86_64.pkg.tar.zst.sha256
+```
+
+The package is unofficial and community-maintained.
+
+
 ## Updates
 
-Manage updates through pacman or your AUR helper.
+Manage updates through pacman or your AUR helper or from this repository.
 
 Do not use LastWave's built-in updater when installed through this package, as it may bypass package management.
 
