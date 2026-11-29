@@ -210,3 +210,89 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
           echo "Updated package metadata pushed to GitHub."
+
+
+      - name: Publish package to GitHub Release
+        if: needs.check-release.outputs.update_available == 'true' || inputs.force_build == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.check-release.outputs.latest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          package_dir="packaging/lastwave-desktop-bin"
+
+          pkg_file="$(find "$package_dir" \
+            -maxdepth 1 \
+            -type f \
+            -name "lastwave-desktop-bin-${RELEASE_VERSION}-*-x86_64.pkg.tar.zst" \
+            -print -quit)"
+
+          if [[ -z "$pkg_file" ]]; then
+            echo "Built x86_64 package not found for version $RELEASE_VERSION"
+            exit 1
+          fi
+
+          checksum_file="${pkg_file}.sha256"
+
+          (
+            cd "$(dirname "$pkg_file")"
+            sha256sum "$(basename "$pkg_file")" \
+              > "$(basename "$checksum_file")"
+          )
+
+          release_tag="lastwave-desktop-bin-v${RELEASE_VERSION}-x86_64"
+          package_name="$(basename "$pkg_file")"
+          checksum_name="$(basename "$checksum_file")"
+
+          release_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${release_tag}"
+
+          if gh release view "$release_tag" --json assets \
+              > "$RUNNER_TEMP/release-assets.json" 2>/dev/null; then
+
+            echo "Release already exists: $release_tag"
+
+            if ! jq -e --arg name "$package_name" \
+                '.assets | any(.name == $name)' \
+                "$RUNNER_TEMP/release-assets.json" >/dev/null; then
+              gh release upload "$release_tag" "$pkg_file"
+            else
+              echo "Package asset already exists; leaving it unchanged."
+            fi
+
+            if ! jq -e --arg name "$checksum_name" \
+                '.assets | any(.name == $name)' \
+                "$RUNNER_TEMP/release-assets.json" >/dev/null; then
+              gh release upload "$release_tag" "$checksum_file"
+            else
+              echo "Checksum asset already exists; leaving it unchanged."
+            fi
+
+          else
+            gh release create "$release_tag" \
+              "$pkg_file" \
+              "$checksum_file" \
+              --title "LastWave Desktop Arch package ${RELEASE_VERSION} (x86_64)" \
+              --notes "Unofficial x86_64 Arch Linux package for LastWave Desktop ${RELEASE_VERSION}.
+
+          Install the downloaded package with:
+
+          sudo pacman -U ${package_name}
+
+          Verify the download using the accompanying SHA-256 checksum file.
+
+          This package is community-maintained and is not affiliated with the upstream LastWave Desktop project." \
+              --target "$(git rev-parse HEAD)"
+          fi
+
+          {
+            echo "## Published Arch package"
+            echo "- Version: $RELEASE_VERSION"
+            echo "- Architecture: x86_64"
+            echo "- Release: $release_url"
+            echo "- Package: $package_name"
+            echo "- Checksum: $checksum_name"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Release published: $release_url"
