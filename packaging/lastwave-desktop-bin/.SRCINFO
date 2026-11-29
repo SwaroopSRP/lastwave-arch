@@ -1,7 +1,7 @@
 pkgbase = lastwave-desktop-bin
 	pkgdesc = Desktop streaming client for YT Music with lossless addons, Last.fm scrobbling, and audiophile features
 	pkgver = 2.6.1
-	pkgrel = 1
+	pkgrel = 2
 	url = https://github.com/Clash-Projects/LastWave-Desktop
 	install = lastwave-desktop-bin.install
 	arch = x86_64
