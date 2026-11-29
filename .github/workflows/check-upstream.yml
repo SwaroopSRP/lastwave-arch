@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - name: Checkout packaging repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Check latest stable release
         id: release
@@ -96,7 +96,7 @@ jobs:
 
     steps:
       - name: Checkout packaging repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Download release and update package metadata
         env:
@@ -178,7 +178,7 @@ jobs:
             '
 
       - name: Upload built Arch package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: lastwave-${{ needs.check-release.outputs.latest }}-x86_64
           path: packaging/lastwave-desktop-bin/*.pkg.tar.zst
