@@ -89,6 +89,8 @@ jobs:
 
   prepare-and-build:
     needs: check-release
+    permissions:
+        contents: write
     if: needs.check-release.outputs.update_available == 'true' || inputs.force_build == true
     runs-on: ubuntu-latest
 
@@ -182,3 +184,29 @@ jobs:
           path: packaging/lastwave-desktop-bin/*.pkg.tar.zst
           if-no-files-found: error
           retention-days: 7
+
+
+      - name: Commit and push package metadata
+        if: needs.check-release.outputs.update_available == 'true'
+        env:
+          RELEASE_VERSION: ${{ needs.check-release.outputs.latest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add \
+            packaging/lastwave-desktop-bin/PKGBUILD \
+            packaging/lastwave-desktop-bin/.SRCINFO
+
+          if git diff --cached --quiet; then
+            echo "No package metadata changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Update LastWave package to ${RELEASE_VERSION}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+          echo "Updated package metadata pushed to GitHub."
