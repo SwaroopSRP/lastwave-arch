@@ -1,9 +1,8 @@
-
 name: Check and package LastWave release
 
 on:
   schedule:
-    - cron: "17 9 * * *"
+    - cron: "0 3,15 * * *"
   workflow_dispatch:
     inputs:
       force_build:
@@ -24,6 +23,7 @@ jobs:
       current: ${{ steps.release.outputs.current }}
       asset_url: ${{ steps.release.outputs.asset_url }}
       update_available: ${{ steps.release.outputs.update_available }}
+      checked_at: ${{ steps.release.outputs.checked_at }}
 
     steps:
       - name: Checkout packaging repository
@@ -68,11 +68,14 @@ jobs:
             update_available=false
           fi
 
+          checked_at="$(date -u '+%Y-%m-%d %H:%M UTC')"
+
           {
             echo "latest=$latest"
             echo "current=$current"
             echo "asset_url=$asset_url"
             echo "update_available=$update_available"
+            echo "checked_at=$checked_at"
           } >> "$GITHUB_OUTPUT"
 
           {
@@ -296,3 +299,85 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           echo "Release published: $release_url"
+
+
+  update-readme-status:
+    needs: [check-release, prepare-and-build]
+    if: always() && needs.check-release.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Update package status in README
+        env:
+          CHECKED_AT: ${{ needs.check-release.outputs.checked_at }}
+          CURRENT_VERSION: ${{ needs.check-release.outputs.current }}
+          LATEST_VERSION: ${{ needs.check-release.outputs.latest }}
+          UPDATE_AVAILABLE: ${{ needs.check-release.outputs.update_available }}
+          BUILD_RESULT: ${{ needs.prepare-and-build.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$UPDATE_AVAILABLE" == "true" && "$BUILD_RESULT" == "success" ]]; then
+            package_version="$LATEST_VERSION"
+            status="Update packaged and released"
+          elif [[ "$UPDATE_AVAILABLE" == "true" ]]; then
+            package_version="$CURRENT_VERSION"
+            status="Update available; packaging did not complete successfully"
+          else
+            package_version="$CURRENT_VERSION"
+            status="Up to date (or package is ahead)"
+          fi
+
+          python - "$CHECKED_AT" "$package_version" "$LATEST_VERSION" "$status" <<'PY'
+          import pathlib
+          import sys
+
+          checked_at, package_version, latest_version, status = sys.argv[1:]
+
+          path = pathlib.Path("README.md")
+          content = path.read_text()
+
+          start = "<!-- LASTWAVE-STATUS:START -->"
+          end = "<!-- LASTWAVE-STATUS:END -->"
+
+          if start not in content or end not in content:
+              raise SystemExit("README status markers not found")
+
+          section = f"""<!-- LASTWAVE-STATUS:START -->
+          ### Package status
+
+          - **Last checked:** {checked_at}
+          - **Package version:** {package_version}
+          - **Latest upstream:** {latest_version}
+          - **Status:** {status}
+          <!-- LASTWAVE-STATUS:END -->"""
+
+          before, remainder = content.split(start, 1)
+          _, after = remainder.split(end, 1)
+
+          path.write_text(before + section + after)
+          PY
+
+      - name: Commit and push README status
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add README.md
+
+          if git diff --cached --quiet; then
+            echo "README status is unchanged."
+            exit 0
+          fi
+
+          git commit -m "Update LastWave package status"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

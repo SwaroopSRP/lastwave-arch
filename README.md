@@ -9,6 +9,15 @@ Unofficial Arch Linux package for [LastWave Desktop](https://github.com/Clash-Pr
 - **Upstream:** [LastWave Desktop](https://github.com/Clash-Projects/LastWave-Desktop)
 - **Packaging:** Repackages the upstream Debian package for Arch Linux.
 
+<!-- LASTWAVE-STATUS:START -->
+### Package status
+
+- **Last checked:** Not yet recorded
+- **Package version:** 2.6.1
+- **Latest upstream:** 2.6.1
+- **Status:** Waiting for automated check
+<!-- LASTWAVE-STATUS:END -->
+
 ## Build
 
 Install the required build tools:
@@ -36,7 +45,7 @@ Download the latest x86_64 Arch Linux package from
 Download the `.pkg.tar.zst` package, then install it:
 
 ```bash
-sudo pacman -U ./lastwave-desktop-bin-2.6.1-1-x86_64.pkg.tar.zst
+sudo pacman -U ./lastwave-desktop-bin-<version>-x86_64.pkg.tar.zst
 ```
 
 To verify the download, download the accompanying `.sha256` file
