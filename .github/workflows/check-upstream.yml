@@ -5,6 +5,12 @@ on:
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:
+    inputs:
+      force_build:
+        description: "Build latest release even if package is up to date"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,7 +89,7 @@ jobs:
 
   prepare-and-build:
     needs: check-release
-    if: needs.check-release.outputs.update_available == 'true'
+    if: needs.check-release.outputs.update_available == 'true' || inputs.force_build == true
     runs-on: ubuntu-latest
 
     steps:
