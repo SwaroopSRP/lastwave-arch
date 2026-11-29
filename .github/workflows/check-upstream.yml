@@ -1,0 +1,70 @@
+
+name: Check LastWave upstream release
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout packaging repository
+        uses: actions/checkout@v4
+
+      - name: Check latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          release_json="$(gh api repos/Clash-Projects/LastWave-Desktop/releases/latest)"
+          tag="$(jq -r '.tag_name // empty' <<< "$release_json")"
+
+          if [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            latest="${BASH_REMATCH[1]}"
+          else
+            echo "Unexpected upstream release tag: $tag"
+            exit 1
+          fi
+
+          current="$(sed -n 's/^pkgver=//p' \
+            packaging/lastwave-desktop-bin/PKGBUILD | head -n1)"
+
+          asset_name="lastwave_${latest}_amd64.deb"
+          asset_url="$(jq -r --arg name "$asset_name" \
+            '.assets[]? | select(.name == $name) | .browser_download_url' \
+            <<< "$release_json")"
+
+          if [[ -z "$asset_url" ]]; then
+            echo "Expected release asset not found: $asset_name"
+            exit 1
+          fi
+
+          echo "Current package version: $current"
+          echo "Latest upstream version: $latest"
+          echo "Release asset: $asset_name"
+
+          {
+            echo "## LastWave upstream release check"
+            echo "- Current package: $current"
+            echo "- Latest upstream: $latest"
+            echo "- Asset: $asset_name"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$latest" == "$current" ]]; then
+            echo "Package is up to date."
+            echo "- Status: Up to date" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n1)" == "$latest" ]]; then
+            echo "New upstream release available: $latest"
+            echo "- Status: **Update available**" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Latest upstream release is older than the package version."
+            echo "- Status: Package version is ahead of upstream latest" >> "$GITHUB_STEP_SUMMARY"
+          fi
