@@ -25,14 +25,29 @@ printf 'Checking the latest LastWave package...\n'
 release_json="$(curl --fail --silent --show-error --location --retry 3 --retry-delay 1 "$RELEASE_API")" ||
     die "could not query GitHub Releases. Check your internet connection and try again."
 
-pkg_name="$(jq -r '[.assets[]? | select(.name | test("^lastwave-desktop-bin-.+-x86_64\\.pkg\\.tar\\.zst$"))][0].name // empty' <<<"$release_json")"
-[[ -n "$pkg_name" ]] || die "the latest GitHub release has no x86_64 Arch package asset."
+pkg_names="$(jq -r '.assets[]? | select(.name | test("^lastwave-desktop-bin-.+-x86_64\\.pkg\\.tar\\.zst$")) | .name' <<<"$release_json")"
+[[ -n "$pkg_names" ]] || die "the latest GitHub release has no x86_64 Arch package asset."
 
-if [[ "$pkg_name" =~ ^lastwave-desktop-bin-(.+)-x86_64\.pkg\.tar\.zst$ ]]; then
-    latest_version="${BASH_REMATCH[1]}"
-else
-    die "could not parse package version from asset name: $pkg_name"
-fi
+# A release may contain multiple pkgrel builds for the same upstream version.
+# Select the highest Arch package version rather than the first asset listed.
+pkg_name=""
+latest_version=""
+while IFS= read -r candidate; do
+    [[ -n "$candidate" ]] || continue
+    if [[ "$candidate" =~ ^lastwave-desktop-bin-(.+)-x86_64\.pkg\.tar\.zst$ ]]; then
+        candidate_version="${BASH_REMATCH[1]}"
+    else
+        continue
+    fi
+
+    if [[ -z "$latest_version" ]] || (( $(vercmp "$candidate_version" "$latest_version") > 0 )); then
+        pkg_name="$candidate"
+        latest_version="$candidate_version"
+    fi
+done <<< "$pkg_names"
+
+[[ -n "$pkg_name" && -n "$latest_version" ]] ||
+    die "could not determine the newest package version from release assets."
 
 installed_version=""
 if installed_info="$(pacman -Q "$PACKAGE" 2>/dev/null)"; then
