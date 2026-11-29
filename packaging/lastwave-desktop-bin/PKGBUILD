@@ -1,7 +1,7 @@
 # Maintainer: SwaroopSRP <srp31.swaroop@gmail.com>
 pkgname=lastwave-desktop-bin
 pkgver=2.6.1
-pkgrel=1
+pkgrel=2
 pkgdesc='Desktop streaming client for YT Music with lossless addons, Last.fm scrobbling, and audiophile features'
 arch=('x86_64')
 url='https://github.com/Clash-Projects/LastWave-Desktop'
