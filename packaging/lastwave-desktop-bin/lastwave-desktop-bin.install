@@ -1,9 +1,16 @@
 post_install() {
   echo ""
   echo "LastWave Desktop has been installed."
-  echo "Update it through your AUR helper or pacman,"
-  echo "rather than using LastWave's built-in updater."
-  echo "Do note that this package is community-maintained."
+  echo "Manage app updates through pacman, not LastWave's built-in updater."
+  echo ""
+  echo "Optional: install the update_lastwave convenience command."
+  echo "It checks your GitHub package release, verifies the checksum,"
+  echo "and installs updates through pacman."
+  echo "Setup instructions: https://github.com/SwaroopSRP/lastwave-arch#automatic-updater-command"
+  echo "After setup, run: update_lastwave"
+  echo "The command works from Fish, Bash, and Zsh."
+  echo ""
+  echo "This package is community-maintained."
   echo ""
 }
 
@@ -11,5 +18,6 @@ post_upgrade() {
   echo ""
   echo "LastWave Desktop has been upgraded."
   echo "Continue managing updates through pacman."
+  echo "Optional updater command: update_lastwave"
   echo ""
 }
