@@ -67,15 +67,17 @@ This repository provides `update_lastwave`, a small updater that checks the late
 - verifies the checksum before installation;
 - installs through pacman and removes temporary downloaded files afterward.
 
-Install the command (requires `curl`):
+Install the command (requires `curl`). These commands work from Fish, Bash, and Zsh:
 
-```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/SwaroopSRP/lastwave-arch/main/scripts/install-update-lastwave.sh)
+```sh
+curl -fsSL -o install-update-lastwave.sh https://raw.githubusercontent.com/SwaroopSRP/lastwave-arch/main/scripts/install-update-lastwave.sh
+bash install-update-lastwave.sh
+rm install-update-lastwave.sh
 ```
 
 Restart your terminal or reload your shell configuration, then run:
 
-```bash
+```sh
 update_lastwave
 ```
 
