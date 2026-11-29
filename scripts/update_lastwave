@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly REPO="SwaroopSRP/lastwave-arch"
+readonly PACKAGE="lastwave-desktop-bin"
+readonly RELEASE_API="https://api.github.com/repos/${REPO}/releases/latest"
+
+die() {
+    printf 'update_lastwave: error: %s\n' "$*" >&2
+    exit 1
+}
+
+for dependency in curl jq pacman vercmp sha256sum awk; do
+    command -v "$dependency" >/dev/null 2>&1 ||
+        die "required command '$dependency' is missing. Install it with: sudo pacman -S --needed curl jq pacman"
+done
+
+tmpdir="$(mktemp -d)" || die "could not create a temporary directory"
+cleanup() {
+    rm -rf -- "$tmpdir"
+}
+trap cleanup EXIT
+
+printf 'Checking the latest LastWave package...\n'
+release_json="$(curl --fail --silent --show-error --location --retry 3 --retry-delay 1 "$RELEASE_API")" ||
+    die "could not query GitHub Releases. Check your internet connection and try again."
+
+pkg_name="$(jq -r '[.assets[]? | select(.name | test("^lastwave-desktop-bin-.+-x86_64\\.pkg\\.tar\\.zst$"))][0].name // empty' <<<"$release_json")"
+[[ -n "$pkg_name" ]] || die "the latest GitHub release has no x86_64 Arch package asset."
+
+if [[ "$pkg_name" =~ ^lastwave-desktop-bin-(.+)-x86_64\.pkg\.tar\.zst$ ]]; then
+    latest_version="${BASH_REMATCH[1]}"
+else
+    die "could not parse package version from asset name: $pkg_name"
+fi
+
+installed_version=""
+if installed_info="$(pacman -Q "$PACKAGE" 2>/dev/null)"; then
+    installed_version="${installed_info##* }"
+    printf 'Installed: %s\nLatest:   %s\n' "$installed_version" "$latest_version"
+
+    version_comparison="$(vercmp "$installed_version" "$latest_version")"
+    if (( version_comparison >= 0 )); then
+        if (( version_comparison > 0 )); then
+            printf 'Your installed package is newer than the latest published release. Nothing to do.\n'
+        else
+            printf 'LastWave is already up to date. No download needed.\n'
+        fi
+        exit 0
+    fi
+else
+    printf 'LastWave is not installed. The latest package will be installed.\n'
+fi
+
+checksum_name="${pkg_name}.sha256"
+pkg_url="$(jq -r --arg name "$pkg_name" '.assets[]? | select(.name == $name) | .browser_download_url // empty' <<<"$release_json")"
+checksum_url="$(jq -r --arg name "$checksum_name" '.assets[]? | select(.name == $name) | .browser_download_url // empty' <<<"$release_json")"
+
+[[ -n "$pkg_url" && -n "$checksum_url" ]] ||
+    die "the package or its SHA-256 checksum is missing from the latest release."
+
+pkg_path="$tmpdir/$pkg_name"
+checksum_path="$tmpdir/$checksum_name"
+
+printf 'Downloading %s...\n' "$pkg_name"
+curl --fail --silent --show-error --location --retry 3 --retry-delay 1 --output "$pkg_path" "$pkg_url" ||
+    die "package download failed."
+curl --fail --silent --show-error --location --retry 3 --retry-delay 1 --output "$checksum_path" "$checksum_url" ||
+    die "checksum download failed."
+
+expected_hash="$(awk 'NR == 1 { print $1 }' "$checksum_path")"
+actual_hash="$(sha256sum "$pkg_path" | awk '{ print $1 }')"
+
+[[ "$expected_hash" =~ ^[[:xdigit:]]{64}$ ]] ||
+    die "the published checksum file is malformed."
+[[ "$expected_hash" == "$actual_hash" ]] ||
+    die "SHA-256 verification failed. The package will not be installed."
+
+printf 'Checksum verified. Installing LastWave...\n'
+if (( EUID == 0 )); then
+    pacman -U --needed "$pkg_path"
+else
+    sudo pacman -U --needed "$pkg_path"
+fi
+
+printf 'LastWave update check complete. Temporary files will now be removed.\n'
