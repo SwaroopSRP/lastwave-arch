@@ -59,7 +59,7 @@ The package is unofficial and community-maintained.
 
 ### Automatic updater command
 
-This repository provides `update_lastwave`, a small updater that checks the latest GitHub package release and:
+This repository provides `update_lastwave`, a small updater script that checks the latest GitHub package release and:
 
 - compares it with the installed package version;
 - skips the download when LastWave is already current;
@@ -93,7 +93,7 @@ For other shells, add `~/.local/bin` to your PATH manually. The updater requires
 
 You can also add `update_lastwave` to your own system-upgrade function or alias.
 
-Do not use LastWave's built-in updater when installed through this package, as it may bypass package management.
+**Do not use LastWave's built-in updater when installed through this package, as it may bypass package management.**
 
 ## Disclaimer
 
