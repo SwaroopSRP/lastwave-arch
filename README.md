@@ -36,7 +36,6 @@ makepkg -si
 
 `makepkg` downloads the upstream release, verifies its checksum, and builds the Arch package.
 
-
 ## Installation
 
 Download the latest x86_64 Arch Linux package from
@@ -48,19 +47,49 @@ Download the `.pkg.tar.zst` package, then install it:
 sudo pacman -U ./lastwave-desktop-bin-<version>-x86_64.pkg.tar.zst
 ```
 
-To verify the download, download the accompanying `.sha256` file
-and run:
+To verify the download, download the accompanying `.sha256` file and run the checksum command with the downloaded checksum filename:
 
 ```bash
-sha256sum -c lastwave-desktop-bin-2.6.1-1-x86_64.pkg.tar.zst.sha256
+sha256sum -c lastwave-desktop-bin-<version>-x86_64.pkg.tar.zst.sha256
 ```
 
 The package is unofficial and community-maintained.
 
+## Updating
 
-## Updates
+### Automatic updater command
 
-Manage updates through pacman or your AUR helper or from this repository.
+This repository provides `update_lastwave`, a small updater that checks the latest GitHub package release and:
+
+- compares it with the installed package version;
+- skips the download when LastWave is already current;
+- downloads the package and its SHA-256 checksum only when an update is available;
+- verifies the checksum before installation;
+- installs through pacman and removes temporary downloaded files afterward.
+
+Install the command (requires `curl`):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/SwaroopSRP/lastwave-arch/main/scripts/install-update-lastwave.sh)
+```
+
+Restart your terminal or reload your shell configuration, then run:
+
+```bash
+update_lastwave
+```
+
+The updater is written in Bash, but it can be launched from Fish, Bash, Zsh, or another shell that can execute Bash scripts. The installer detects your default shell and adds `~/.local/bin` to the appropriate configuration when needed:
+
+| Shell | Configuration file |
+|---|---|
+| Fish | `~/.config/fish/config.fish` |
+| Bash | `~/.bashrc` |
+| Zsh | `~/.zshrc` |
+
+For other shells, add `~/.local/bin` to your PATH manually. The updater requires `curl`, `jq`, `pacman`, `vercmp`, and `sha256sum` (available on a standard Arch system with `jq` installed).
+
+You can also add `update_lastwave` to your own system-upgrade function or alias.
 
 Do not use LastWave's built-in updater when installed through this package, as it may bypass package management.
 
