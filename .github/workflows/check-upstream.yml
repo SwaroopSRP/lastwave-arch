@@ -1,5 +1,5 @@
 
-name: Check LastWave upstream release
+name: Check and package LastWave release
 
 on:
   schedule:
@@ -13,11 +13,18 @@ jobs:
   check-release:
     runs-on: ubuntu-latest
 
+    outputs:
+      latest: ${{ steps.release.outputs.latest }}
+      current: ${{ steps.release.outputs.current }}
+      asset_url: ${{ steps.release.outputs.asset_url }}
+      update_available: ${{ steps.release.outputs.update_available }}
+
     steps:
       - name: Checkout packaging repository
         uses: actions/checkout@v4
 
       - name: Check latest stable release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -30,7 +37,7 @@ jobs:
           if [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
             latest="${BASH_REMATCH[1]}"
           else
-            echo "Unexpected upstream release tag: $tag"
+            echo "Unexpected release tag: $tag"
             exit 1
           fi
 
@@ -42,29 +49,130 @@ jobs:
             '.assets[]? | select(.name == $name) | .browser_download_url' \
             <<< "$release_json")"
 
-          if [[ -z "$asset_url" ]]; then
+          if [[ -z "$asset_url" || "$asset_url" == "null" ]]; then
             echo "Expected release asset not found: $asset_name"
             exit 1
           fi
 
-          echo "Current package version: $current"
-          echo "Latest upstream version: $latest"
-          echo "Release asset: $asset_name"
+          if [[ "$latest" == "$current" ]]; then
+            update_available=false
+          elif [[ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n1)" == "$latest" ]]; then
+            update_available=true
+          else
+            update_available=false
+          fi
 
           {
-            echo "## LastWave upstream release check"
+            echo "latest=$latest"
+            echo "current=$current"
+            echo "asset_url=$asset_url"
+            echo "update_available=$update_available"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## LastWave release check"
             echo "- Current package: $current"
             echo "- Latest upstream: $latest"
             echo "- Asset: $asset_name"
+            if [[ "$update_available" == "true" ]]; then
+              echo "- Status: **Update available**"
+            else
+              echo "- Status: Up to date (or package is ahead)"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-          if [[ "$latest" == "$current" ]]; then
-            echo "Package is up to date."
-            echo "- Status: Up to date" >> "$GITHUB_STEP_SUMMARY"
-          elif [[ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n1)" == "$latest" ]]; then
-            echo "New upstream release available: $latest"
-            echo "- Status: **Update available**" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Latest upstream release is older than the package version."
-            echo "- Status: Package version is ahead of upstream latest" >> "$GITHUB_STEP_SUMMARY"
-          fi
+  prepare-and-build:
+    needs: check-release
+    if: needs.check-release.outputs.update_available == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout packaging repository
+        uses: actions/checkout@v4
+
+      - name: Download release and update package metadata
+        env:
+          RELEASE_VERSION: ${{ needs.check-release.outputs.latest }}
+          RELEASE_URL: ${{ needs.check-release.outputs.asset_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          package_dir="packaging/lastwave-desktop-bin"
+          asset_name="lastwave_${RELEASE_VERSION}_amd64.deb"
+
+          curl --fail --location --retry 3 \
+            "$RELEASE_URL" \
+            --output "$package_dir/$asset_name"
+
+          checksum="$(sha256sum "$package_dir/$asset_name" | awk '{print $1}')"
+
+          echo "Downloaded: $asset_name"
+          echo "SHA-256: $checksum"
+
+          python - "$package_dir/PKGBUILD" "$RELEASE_VERSION" "$checksum" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          path = pathlib.Path(sys.argv[1])
+          version = sys.argv[2]
+          checksum = sys.argv[3]
+
+          content = path.read_text()
+
+          content, version_count = re.subn(
+              r"(?m)^pkgver=.*$",
+              f"pkgver={version}",
+              content,
+          )
+
+          content, checksum_count = re.subn(
+              r"(?m)^sha256sums=\('[0-9a-f]{64}'\)$",
+              f"sha256sums=('{checksum}')",
+              content,
+          )
+
+          if version_count != 1:
+              raise SystemExit(f"Expected one pkgver line, found {version_count}")
+
+          if checksum_count != 1:
+              raise SystemExit(
+                  f"Expected one sha256sums line, found {checksum_count}"
+              )
+
+          path.write_text(content)
+          PY
+
+      - name: Regenerate metadata and build in Arch Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w "/workspace/packaging/lastwave-desktop-bin" \
+            archlinux:base-devel \
+            bash -euxo pipefail -c '
+              pacman -Syu --noconfirm --needed sudo
+
+              if ! getent passwd 1001 >/dev/null; then
+                useradd --uid 1001 --create-home builder
+              fi
+
+              printf "builder ALL=(ALL) NOPASSWD: ALL\n" \
+                > /etc/sudoers.d/builder
+              chmod 440 /etc/sudoers.d/builder
+
+              su builder -s /bin/bash -c \
+                "makepkg --printsrcinfo > .SRCINFO &&
+                 makepkg --syncdeps --noconfirm --cleanbuild --clean"
+            '
+
+      - name: Upload built Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastwave-${{ needs.check-release.outputs.latest }}-x86_64
+          path: packaging/lastwave-desktop-bin/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
