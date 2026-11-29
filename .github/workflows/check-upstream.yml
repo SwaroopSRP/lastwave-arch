@@ -137,6 +137,12 @@ jobs:
               f"pkgver={version}",
               content,
           )
+          
+          content, pkgrel_count = re.subn(
+              r"(?m)^pkgrel=.*$",
+              "pkgrel=1",
+              content,
+          )
 
           content, checksum_count = re.subn(
               r"(?m)^sha256sums=\('[0-9a-f]{64}'\)$",
@@ -146,6 +152,9 @@ jobs:
 
           if version_count != 1:
               raise SystemExit(f"Expected one pkgver line, found {version_count}")
+
+          if pkgrel_count != 1:
+              raise SystemExit(f"Expected one pkgrel line, found {pkgrel_count}")
 
           if checksum_count != 1:
               raise SystemExit(
