@@ -1,0 +1,15 @@
+post_install() {
+  echo ""
+  echo "LastWave Desktop has been installed."
+  echo "Update it through your AUR helper or pacman,"
+  echo "rather than using LastWave's built-in updater."
+  echo "Do note that this package is community-maintained."
+  echo ""
+}
+
+post_upgrade() {
+  echo ""
+  echo "LastWave Desktop has been upgraded."
+  echo "Continue managing updates through pacman."
+  echo ""
+}

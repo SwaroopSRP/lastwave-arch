@@ -1,0 +1,4 @@
+packaging/lastwave-desktop-bin/src/
+packaging/lastwave-desktop-bin/pkg/
+packaging/lastwave-desktop-bin/*.deb
+packaging/lastwave-desktop-bin/*.pkg.tar.*
