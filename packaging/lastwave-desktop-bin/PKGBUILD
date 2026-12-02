@@ -1,7 +1,7 @@
 # Maintainer: SwaroopSRP <srp31.swaroop@gmail.com>
 pkgname=lastwave-desktop-bin
-pkgver=2.6.1
-pkgrel=2
+pkgver=2.6.2
+pkgrel=1
 pkgdesc='Desktop streaming client for YT Music with lossless addons, Last.fm scrobbling, and audiophile features'
 arch=('x86_64')
 url='https://github.com/Clash-Projects/LastWave-Desktop'
@@ -28,7 +28,7 @@ provides=('lastwave')
 
 _deb="lastwave_${pkgver}_amd64.deb"
 source=("$_deb::$url/releases/download/v$pkgver/$_deb")
-sha256sums=('6744af4d78f38cd3a53dbb5b760e52b84007177c6f6c2bddd65693cff9f833bf')
+sha256sums=('16885027bb8c3a62beb7d0639cb87f5c637c17817297668d33f12675c271c776')
 
 package() {
   bsdtar -xOf "$srcdir/$_deb" data.tar.gz |
