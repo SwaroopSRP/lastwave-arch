@@ -126,11 +126,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tmp
-          curl --fail --location --retry 3 
-            "$RELEASE_URL" 
+          curl --fail --location --retry 3 \
+            "$RELEASE_URL" \
             --output "tmp/$RELEASE_ASSET_NAME"
-          python scripts/inspect_deb.py 
-            "tmp/$RELEASE_ASSET_NAME" 
+          python scripts/inspect_deb.py \
+            "tmp/$RELEASE_ASSET_NAME" \
             > tmp/lastwave-report.json
 
       - name: Generate PKGBUILD
@@ -139,10 +139,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python scripts/generate_pkgbuild.py 
-            tmp/lastwave-report.json 
-            --deb "tmp/$RELEASE_ASSET_NAME" 
-            --asset "$RELEASE_ASSET_NAME" 
+          python scripts/generate_pkgbuild.py \
+            tmp/lastwave-report.json \
+            --deb "tmp/$RELEASE_ASSET_NAME" \
+            --asset "$RELEASE_ASSET_NAME" \
             --output packaging/lastwave-desktop-bin/PKGBUILD
 
       - name: Regenerate metadata and build in Arch Linux
