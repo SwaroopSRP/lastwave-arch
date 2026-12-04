@@ -1,0 +1,17 @@
+
+{
+  "debian": {
+    "libmpv2": "mpv",
+    "libmpv1": "mpv",
+    "libappindicator3-1": "libappindicator",
+    "libwebkit2gtk-4.1-0": "webkit2gtk-4.1",
+    "libgtk-3-0": "gtk3"
+  },
+  "elf": {
+    "libgstbase-1.0.so.0": "gstreamer",
+    "libgstreamer-1.0.so.0": "gstreamer"
+  },
+  "additional": [
+    "gstreamer"
+  ]
+}
