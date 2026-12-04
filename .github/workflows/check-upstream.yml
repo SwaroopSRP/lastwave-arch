@@ -158,6 +158,263 @@ jobs:
               content,
           )
 
+          content, deb_name_count = re.subn(
+              r'(?m)^_deb=.*
+              r"(?m)^sha256sums=\('[0-9a-f]{64}'\)$",
+              f"sha256sums=('{checksum}')",
+              content,
+          )
+
+          if version_count != 1:
+              raise SystemExit(f"Expected one pkgver line, found {version_count}")
+
+          if pkgrel_count != 1:
+              raise SystemExit(f"Expected one pkgrel line, found {pkgrel_count}")
+
+          if deb_name_count != 1:
+              raise SystemExit(f"Expected one _deb line, found {deb_name_count}")
+
+          if checksum_count != 1:
+              raise SystemExit(
+                  f"Expected one sha256sums line, found {checksum_count}"
+              )
+
+          path.write_text(content)
+          PY
+
+      - name: Regenerate metadata and build in Arch Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w "/workspace/packaging/lastwave-desktop-bin" \
+            archlinux:base-devel \
+            bash -euxo pipefail -c '
+              pacman -Syu --noconfirm --needed sudo
+
+              if ! getent passwd 1001 >/dev/null; then
+                useradd --uid 1001 --create-home builder
+              fi
+
+              printf "builder ALL=(ALL) NOPASSWD: ALL\n" \
+                > /etc/sudoers.d/builder
+              chmod 440 /etc/sudoers.d/builder
+
+              su builder -s /bin/bash -c \
+                "makepkg --printsrcinfo > .SRCINFO &&
+                 makepkg --syncdeps --noconfirm --cleanbuild --clean"
+            '
+
+      - name: Upload built Arch package
+        uses: actions/upload-artifact@v5
+        with:
+          name: lastwave-${{ needs.check-release.outputs.latest }}-x86_64
+          path: packaging/lastwave-desktop-bin/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+
+      - name: Commit and push package metadata
+        if: needs.check-release.outputs.update_available == 'true'
+        env:
+          RELEASE_VERSION: ${{ needs.check-release.outputs.latest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add \
+            packaging/lastwave-desktop-bin/PKGBUILD \
+            packaging/lastwave-desktop-bin/.SRCINFO
+
+          if git diff --cached --quiet; then
+            echo "No package metadata changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Update LastWave package to ${RELEASE_VERSION}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+          echo "Updated package metadata pushed to GitHub."
+
+
+      - name: Publish package to GitHub Release
+        if: needs.check-release.outputs.update_available == 'true' || inputs.force_build == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.check-release.outputs.latest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          package_dir="packaging/lastwave-desktop-bin"
+
+          pkg_file="$(find "$package_dir" \
+            -maxdepth 1 \
+            -type f \
+            -name "lastwave-desktop-bin-${RELEASE_VERSION}-*-x86_64.pkg.tar.zst" \
+            -print -quit)"
+
+          if [[ -z "$pkg_file" ]]; then
+            echo "Built x86_64 package not found for version $RELEASE_VERSION"
+            exit 1
+          fi
+
+          checksum_file="${pkg_file}.sha256"
+
+          (
+            cd "$(dirname "$pkg_file")"
+            sha256sum "$(basename "$pkg_file")" \
+              > "$(basename "$checksum_file")"
+          )
+
+          release_tag="lastwave-desktop-bin-v${RELEASE_VERSION}-x86_64"
+          package_name="$(basename "$pkg_file")"
+          checksum_name="$(basename "$checksum_file")"
+
+          release_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${release_tag}"
+
+          if gh release view "$release_tag" --json assets \
+              > "$RUNNER_TEMP/release-assets.json" 2>/dev/null; then
+
+            echo "Release already exists: $release_tag"
+
+            if ! jq -e --arg name "$package_name" \
+                '.assets | any(.name == $name)' \
+                "$RUNNER_TEMP/release-assets.json" >/dev/null; then
+              gh release upload "$release_tag" "$pkg_file"
+            else
+              echo "Package asset already exists; leaving it unchanged."
+            fi
+
+            if ! jq -e --arg name "$checksum_name" \
+                '.assets | any(.name == $name)' \
+                "$RUNNER_TEMP/release-assets.json" >/dev/null; then
+              gh release upload "$release_tag" "$checksum_file"
+            else
+              echo "Checksum asset already exists; leaving it unchanged."
+            fi
+
+          else
+            gh release create "$release_tag" \
+              "$pkg_file" \
+              "$checksum_file" \
+              --title "LastWave Desktop Arch package ${RELEASE_VERSION} (x86_64)" \
+              --notes "Unofficial x86_64 Arch Linux package for LastWave Desktop ${RELEASE_VERSION}.
+
+          Install the downloaded package with:
+
+          sudo pacman -U ${package_name}
+
+          Verify the download using the accompanying SHA-256 checksum file.
+
+          This package is community-maintained and is not affiliated with the upstream LastWave Desktop project." \
+              --target "$(git rev-parse HEAD)"
+          fi
+
+          {
+            echo "## Published Arch package"
+            echo "- Version: $RELEASE_VERSION"
+            echo "- Architecture: x86_64"
+            echo "- Release: $release_url"
+            echo "- Package: $package_name"
+            echo "- Checksum: $checksum_name"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Release published: $release_url"
+
+
+  update-readme-status:
+    needs: [check-release, prepare-and-build]
+    if: always() && needs.check-release.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout latest branch state
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Update package status in README
+        env:
+          CHECKED_AT: ${{ needs.check-release.outputs.checked_at }}
+          CURRENT_VERSION: ${{ needs.check-release.outputs.current }}
+          LATEST_VERSION: ${{ needs.check-release.outputs.latest }}
+          UPDATE_AVAILABLE: ${{ needs.check-release.outputs.update_available }}
+          BUILD_RESULT: ${{ needs.prepare-and-build.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$UPDATE_AVAILABLE" == "true" && "$BUILD_RESULT" == "success" ]]; then
+            package_version="$LATEST_VERSION"
+            status="Update packaged and released"
+          elif [[ "$UPDATE_AVAILABLE" == "true" ]]; then
+            package_version="$CURRENT_VERSION"
+            status="Update available; packaging did not complete successfully"
+          else
+            package_version="$CURRENT_VERSION"
+            status="Up to date (or package is ahead)"
+          fi
+
+          python - "$CHECKED_AT" "$package_version" "$LATEST_VERSION" "$status" <<'PY'
+          import pathlib
+          import sys
+
+          checked_at, package_version, latest_version, status = sys.argv[1:]
+
+          path = pathlib.Path("README.md")
+          content = path.read_text()
+
+          start = "<!-- LASTWAVE-STATUS:START -->"
+          end = "<!-- LASTWAVE-STATUS:END -->"
+
+          if start not in content or end not in content:
+              raise SystemExit("README status markers not found")
+
+          section = f"""<!-- LASTWAVE-STATUS:START -->
+          ### Package status
+
+          - **Last checked:** {checked_at}
+          - **Package version:** {package_version}
+          - **Latest upstream:** {latest_version}
+          - **Status:** {status}
+          <!-- LASTWAVE-STATUS:END -->"""
+
+          before, remainder = content.split(start, 1)
+          _, after = remainder.split(end, 1)
+
+          path.write_text(before + section + after)
+          PY
+
+      - name: Commit and push README status
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add README.md
+
+          if git diff --cached --quiet; then
+            echo "README status is unchanged."
+            exit 0
+          fi
+
+          git commit -m "Update LastWave package status"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+,
+              f'_deb="{asset_name}"',
+              content,
+          )
+
           content, checksum_count = re.subn(
               r"(?m)^sha256sums=\('[0-9a-f]{64}'\)$",
               f"sha256sums=('{checksum}')",
