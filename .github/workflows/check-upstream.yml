@@ -3,6 +3,9 @@ name: Check and package LastWave release
 on:
   schedule:
     - cron: "0 3,15 * * *"
+  push:
+    paths:
+      - "scripts/generate_pkgbuild.py"
   workflow_dispatch:
     inputs:
       force_build:
