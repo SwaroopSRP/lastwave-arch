@@ -199,10 +199,13 @@ def main():
             )
 
         install_output = args.output.parent / install_script.name
-        shutil.copy2(install_script, install_output)
+        if install_output.resolve() != install_script.resolve():
+            shutil.copy2(install_script, install_output)
+            print(f"Copied install script: {install_output}")
+        else:
+            print(f"Install script already in place: {install_script}")
 
         print(f"Generated: {args.output}")
-        print(f"Copied install script: {install_output}")
 
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         sys.exit(f"Generation failed: {exc}")
