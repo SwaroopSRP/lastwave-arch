@@ -22,6 +22,7 @@ jobs:
       latest: ${{ steps.release.outputs.latest }}
       current: ${{ steps.release.outputs.current }}
       asset_url: ${{ steps.release.outputs.asset_url }}
+      asset_name: ${{ steps.release.outputs.asset_name }}
       update_available: ${{ steps.release.outputs.update_available }}
       checked_at: ${{ steps.release.outputs.checked_at }}
 
@@ -50,13 +51,23 @@ jobs:
           current="$(sed -n 's/^pkgver=//p' \
             packaging/lastwave-desktop-bin/PKGBUILD | head -n1)"
 
-          asset_name="lastwave_${latest}_amd64.deb"
+          asset_name="$(jq -r --arg version "$latest" '
+            [.assets[]?.name
+             | select(ascii_downcase == ("lastwave_" + $version + "_amd64.deb"))]
+            | first // empty
+          ' <<< "$release_json")"
+
+          if [[ -z "$asset_name" ]]; then
+            echo "No x86_64 Debian asset found for release $tag"
+            exit 1
+          fi
+
           asset_url="$(jq -r --arg name "$asset_name" \
             '.assets[]? | select(.name == $name) | .browser_download_url' \
             <<< "$release_json")"
 
           if [[ -z "$asset_url" || "$asset_url" == "null" ]]; then
-            echo "Expected release asset not found: $asset_name"
+            echo "Download URL not found for release asset: $asset_name"
             exit 1
           fi
 
@@ -74,6 +85,7 @@ jobs:
             echo "latest=$latest"
             echo "current=$current"
             echo "asset_url=$asset_url"
+            echo "asset_name=$asset_name"
             echo "update_available=$update_available"
             echo "checked_at=$checked_at"
           } >> "$GITHUB_OUTPUT"
@@ -105,12 +117,13 @@ jobs:
         env:
           RELEASE_VERSION: ${{ needs.check-release.outputs.latest }}
           RELEASE_URL: ${{ needs.check-release.outputs.asset_url }}
+          RELEASE_ASSET_NAME: ${{ needs.check-release.outputs.asset_name }}
         shell: bash
         run: |
           set -euo pipefail
 
           package_dir="packaging/lastwave-desktop-bin"
-          asset_name="lastwave_${RELEASE_VERSION}_amd64.deb"
+          asset_name="$RELEASE_ASSET_NAME"
 
           curl --fail --location --retry 3 \
             "$RELEASE_URL" \
@@ -121,7 +134,7 @@ jobs:
           echo "Downloaded: $asset_name"
           echo "SHA-256: $checksum"
 
-          python - "$package_dir/PKGBUILD" "$RELEASE_VERSION" "$checksum" <<'PY'
+          python - "$package_dir/PKGBUILD" "$RELEASE_VERSION" "$checksum" "$asset_name" <<'PY'
           import pathlib
           import re
           import sys
@@ -129,6 +142,7 @@ jobs:
           path = pathlib.Path(sys.argv[1])
           version = sys.argv[2]
           checksum = sys.argv[3]
+          asset_name = sys.argv[4]
 
           content = path.read_text()
 
@@ -155,6 +169,9 @@ jobs:
 
           if pkgrel_count != 1:
               raise SystemExit(f"Expected one pkgrel line, found {pkgrel_count}")
+
+          if deb_name_count != 1:
+              raise SystemExit(f"Expected one _deb line, found {deb_name_count}")
 
           if checksum_count != 1:
               raise SystemExit(
