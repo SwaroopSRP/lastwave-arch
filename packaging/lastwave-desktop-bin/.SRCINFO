@@ -1,6 +1,6 @@
 pkgbase = lastwave-desktop-bin
 	pkgdesc = Desktop streaming client for YouTube Music
-	pkgver = 3.1.0
+	pkgver = 3.2.0
 	pkgrel = 1
 	url = https://github.com/Clash-Projects/LastWave-Desktop
 	install = lastwave-desktop-bin.install
@@ -15,7 +15,7 @@ pkgbase = lastwave-desktop-bin
 	depends = webkit2gtk-4.1
 	provides = lastwave-desktop
 	conflicts = lastwave-desktop
-	source = LastWave_3.1.0_amd64.deb::https://github.com/Clash-Projects/LastWave-Desktop/releases/download/v3.1.0/LastWave_3.1.0_amd64.deb
-	sha256sums = b74ca2a4d404b0ad166fcce4f259ebc2b781fa746445a63f2909579646b6ddbf
+	source = LastWave_3.2.0_amd64.deb::https://github.com/Clash-Projects/LastWave-Desktop/releases/download/v3.2.0/LastWave_3.2.0_amd64.deb
+	sha256sums = dc4d6442b02768ea21b353ff3fae6cb60a74476e61a714b882da8fe5bbaed57e
 
 pkgname = lastwave-desktop-bin

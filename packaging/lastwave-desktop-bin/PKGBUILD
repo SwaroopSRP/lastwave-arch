@@ -2,7 +2,7 @@
 # Review before publishing.
 
 pkgname=lastwave-desktop-bin
-pkgver=3.1.0
+pkgver=3.2.0
 pkgrel=1
 pkgdesc="Desktop streaming client for YouTube Music"
 arch=('x86_64')
@@ -14,12 +14,12 @@ provides=('lastwave-desktop')
 conflicts=('lastwave-desktop')
 install=lastwave-desktop-bin.install
 
-source=("LastWave_3.1.0_amd64.deb::https://github.com/Clash-Projects/LastWave-Desktop/releases/download/v${pkgver}/LastWave_3.1.0_amd64.deb")
-sha256sums=('b74ca2a4d404b0ad166fcce4f259ebc2b781fa746445a63f2909579646b6ddbf')
+source=("LastWave_3.2.0_amd64.deb::https://github.com/Clash-Projects/LastWave-Desktop/releases/download/v${pkgver}/LastWave_3.2.0_amd64.deb")
+sha256sums=('dc4d6442b02768ea21b353ff3fae6cb60a74476e61a714b882da8fe5bbaed57e')
 
 package() {
     mkdir -p "${srcdir}/opt/lastwave"
-    dpkg-deb -x "${srcdir}/LastWave_3.1.0_amd64.deb" "${srcdir}/opt/lastwave"
+    dpkg-deb -x "${srcdir}/LastWave_3.2.0_amd64.deb" "${srcdir}/opt/lastwave"
 
     install -Dm755 "${srcdir}/opt/lastwave/usr/bin/lastwave" "${pkgdir}/usr/bin/lastwave"
     install -Dm644 "${srcdir}/opt/lastwave/usr/lib/LastWave/assets/po_token.html" "${pkgdir}/usr/lib/LastWave/assets/po_token.html"
