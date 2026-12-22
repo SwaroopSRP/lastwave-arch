@@ -12,7 +12,7 @@ Unofficial Arch Linux package for [LastWave Desktop](https://github.com/Clash-Pr
 <!-- LASTWAVE-STATUS:START -->
 ### Package status
 
-- **Last checked:** 2026-12-21 22:23 UTC
+- **Last checked:** 2026-12-22 09:51 UTC
 - **Package version:** 3.2.0
 - **Latest upstream:** 3.2.0
 - **Status:** Up to date (or package is ahead)
