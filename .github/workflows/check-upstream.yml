@@ -269,12 +269,12 @@ jobs:
             gh release create "$release_tag" \
               "$pkg_file" \
               "$checksum_file" \
-              --title "LastWave Desktop ${RELEASE_VERSION} Arch Package (x86_64)" \
+              --title "LastWave Desktop v${RELEASE_VERSION} Arch Package (x86_64)" \
               --notes "Unofficial x86_64 Arch Linux package for LastWave Desktop ${RELEASE_VERSION}.
 
           Install the downloaded package with:
 
-          `sudo pacman -U ${package_name}`
+          sudo pacman -U ${package_name}
 
           Verify the download using the accompanying SHA-256 checksum file.
 
